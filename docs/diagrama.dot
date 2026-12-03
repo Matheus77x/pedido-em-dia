@@ -1,0 +1,9 @@
+digraph UML {
+ graph [rankdir=TB,bgcolor="white",pad=0.25,nodesep=0.4]; node [shape=record,fontname="Arial",fontsize=12,style=filled,fillcolor="#eef4f7",color="#34546a"]; edge [fontname="Arial",fontsize=11,color="#34546a"];
+ Pedido [label="{Pedido|− id: Long\l− cliente: String\l− contato: String\l− produto: String\l− quantidade: Integer\l− personalizacao: String\l− dataEntrega: LocalDate\l− situacao: Situacao\l− criadoEm: LocalDateTime\l− atualizadoEm: LocalDateTime\l− historico: List\<HistoricoAlteracao\>\l|+ Pedido(dados: DadosPedido)\l+ alterarDetalhes(dados: DadosPedido): void\l+ avancarSituacao(nova: Situacao): void\l− aplicar(dados: DadosPedido): void\l− registrar(campo, anterior, novo): void\l}"];
+ Historico [label="{HistoricoAlteracao|− id: Long\l− pedido: Pedido\l− dataAlteracao: LocalDateTime\l− campo: String\l− valorAnterior: String\l− valorNovo: String\l|+ HistoricoAlteracao(pedido, campo, anterior, novo)\l}"];
+ Situacao [label="{«enum» Situacao|RECEBIDO\lEM_PRODUCAO\lPRONTO\lENTREGUE\l}"];
+ {rank=same; Pedido; Historico; Situacao;}
+ Pedido -> Historico [dir=both,arrowtail=diamond,arrowhead=none,taillabel="1",headlabel="0..*",label=" histórico "];
+ Pedido -> Situacao [style=dashed,arrowhead=open,label=" usa "];
+}
