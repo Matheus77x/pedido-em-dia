@@ -2,15 +2,6 @@
 
 Backend Avançado — sistema interno de encomendas personalizadas. Centraliza pedidos antes espalhados por conversas, cadernos e planilhas. O cliente não possui cadastro separado: seus dados ficam no pedido. Não há login, pagamentos, estoque, exclusão nem integração externa.
 
-## Executar no VS Code (Windows)
-
-1. Instale Java JDK 17 ou 21, Apache Maven 3.9 e a extensão Extension Pack for Java no VS Code. Confirme `java -version` e `mvn -v` no terminal. Se instalar agora, reabra o VS Code para atualizar o PATH.
-2. Extraia o ZIP e abra a pasta PedidoEmDia (aquela que contém pom.xml).
-3. Execute `mvn spring-boot:run` no terminal ou abra iniciar.bat. Na primeira execução o Maven precisa de internet para baixar dependências.
-4. Abra http://localhost:8080 no navegador. Não use Live Server: o Spring Boot fornece o servidor e a API.
-5. Para parar, pressione Ctrl+C. O H2 cria o banco local na pasta dados, que não deve ser publicada no GitHub.
-6. Testes de domínio: `mvn test`.
-
 ## Arquitetura escolhida
 
 Monolito em camadas, uma API REST Spring Boot e um banco H2. A equipe precisa de uma implementação pequena e de fácil manutenção. Um único processo facilita execução, compartilhamento e demonstração. A separação das responsabilidades evita misturar regras de negócio com HTTP e banco; microsserviços aumentariam a complexidade sem benefício para o escopo.
@@ -43,7 +34,7 @@ Exemplo de corpo JSON para cadastro e edição:
 ```
 Para avançar: `{"situacao":"EM_PRODUCAO"}`. Respostas: 201 cadastro, 200 consulta/edição, 400 entrada inválida, 404 inexistente, 409 operação não permitida.
 
-## Planejamento e divisão sugerida (ajustar à equipe real)
+## Planejamento e divisão sugerida 
 
 Prioridade: cadastro → consulta → edição → situação → histórico. Cadastro precede as demais operações; edição e avanço dependem de consulta; histórico depende de alteração. Cada integrante deve assumir e implementar sua parte efetivamente.
 
