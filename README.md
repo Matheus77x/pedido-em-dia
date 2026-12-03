@@ -48,10 +48,6 @@ Prioridade: cadastro → consulta → edição → situação → histórico. Ca
 
 No GitHub, criar repositório, convidar integrantes em Settings > Collaborators, publicar a base, e combinar a distribuição. Cada integrante deve partir da main atualizada, criar sua branch, desenvolver de verdade, fazer commits, push e abrir Pull Request. Não simular autoria ou commits. Ver ROTEIRO.md para comandos. Se o projeto já estiver publicado, preserve seu histórico e não sobrescreva a main.
 
-## Demonstração
-
-Cadastrar uma caneca com quantidade 2, editar a cor enquanto recebido, abrir histórico, iniciar produção, mostrar que edição não é oferecida e que a API rejeita edição, avançar até entregue, filtrar por situação e data. Os cartões são calculados a partir da API; não há dados fictícios automáticos.
-
 ## Limites da versão
 
 Uso acadêmico local, sem autenticação ou controle de concorrência avançado. Filtros simples em memória sobre dados consultados do banco, adequados ao volume pequeno. Para produção real, seria necessário controle de acesso, paginação, concorrência, backups e revisão das regras com o proprietário.
