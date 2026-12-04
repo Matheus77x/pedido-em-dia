@@ -1,15 +1,357 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pedido em Dia</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#192b3e;font:15px system-ui,sans-serif}header{background:#17334b;color:white;padding:22px max(5%,calc((100% - 1200px)/2));}header h1{margin:0;font-size:26px}header p{margin:5px 0;color:#cbdce8}main{max-width:1200px;margin:26px auto;padding:0 18px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}.card,section{background:white;border:1px solid #dbe3ea;border-radius:12px;padding:18px}.card strong{display:block;font-size:30px;color:#176d69}.card:last-child strong{color:#a64638}.layout{display:grid;grid-template-columns:320px 1fr;gap:18px}h2{font-size:19px;margin:0 0 16px}label{display:block;margin:10px 0 4px;font-size:13px;font-weight:600}input,textarea,select,button{font:inherit;border:1px solid #cbd5df;border-radius:7px;padding:9px;max-width:100%}input,textarea{width:100%}button{cursor:pointer;background:#176d69;color:white;border:0}button.secondary{background:#e8eef3;color:#17334b}button:disabled{opacity:.5;cursor:not-allowed}.toolbar,.actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.toolbar input{width:150px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;margin-top:15px}td,th{text-align:left;padding:12px 8px;border-bottom:1px solid #e4e9ef;vertical-align:top}th{color:#51677b}.tag{background:#e4f2ee;color:#176d69;border-radius:6px;padding:4px 7px;display:inline-block}.late{color:#a64638;font-weight:bold}#msg{min-height:24px;color:#176d69}dialog{border:1px solid #cbd5df;border-radius:12px;width:min(700px,95%);padding:24px}dialog::backdrop{background:#14283b88}#historico{white-space:pre-wrap;overflow-wrap:anywhere}#detalhes{white-space:pre-wrap}small{color:#617286}@media(max-width:800px){.layout{grid-template-columns:1fr}}
-</style></head><body><header><h1>Pedido em Dia</h1><p>Controle interno de encomendas personalizadas</p></header><main><div id="cards" class="cards"></div><div class="layout"><section><h2 id="formTitle">Nova encomenda</h2><form id="form"><label>Nome do cliente</label><input name="cliente" required maxlength="255" placeholder="Ex.: Ana Silva"><label>Contato</label><input name="contato" required maxlength="255" placeholder="Telefone ou e-mail"><label>Produto</label><input name="produto" required maxlength="255" placeholder="Ex.: Caneca personalizada"><label>Quantidade</label><input name="quantidade" type="number" min="1" step="1" required value="1"><label>Personalização</label><textarea name="personalizacao" required maxlength="255" rows="3" placeholder="Cor, nome, arte..."></textarea><label>Data de entrega</label><input name="dataEntrega" type="date" required><div class="actions" style="margin-top:15px"><button type="submit">Salvar pedido</button><button type="button" class="secondary" id="cancel" hidden>Cancelar</button></div></form><p id="msg" role="status"></p></section><section><h2>Encomendas</h2><div class="toolbar"><select id="filtro"><option value="">Todas as situações</option></select><input type="date" id="dataFiltro" aria-label="Filtrar por entrega"><button class="secondary" id="limpar">Limpar filtros</button></div><div class="tablewrap"><table><thead><tr><th>Pedido / cliente</th><th>Produto</th><th>Entrega</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table></div><p><small>O histórico é registrado automaticamente. Pedidos em produção não podem ter seus detalhes alterados.</small></p></section></div></main><dialog id="modal"><h2>Detalhes e histórico</h2><div id="detalhes"></div><h3>Alterações</h3><div id="historico"></div><button class="secondary" onclick="document.getElementById('modal').close()">Fechar</button></dialog><script>
-const etapas=['RECEBIDO','EM_PRODUCAO','PRONTO','ENTREGUE'];const nomes=['Recebido','Em produção','Pronto','Entregue'];const $=id=>document.getElementById(id);let editando=null;const form=$('form');
-const label=s=>nomes[etapas.indexOf(s)]||s;function hoje(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}const atrasado=p=>p.dataEntrega<hoje()&&p.situacao!=='ENTREGUE';const data=s=>s.split('-').reverse().join('/');
-async function api(path='',method='GET',body){const res=await fetch('/pedidos'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const obj=await res.json();if(!res.ok)throw Error(obj.message||'Não foi possível concluir.');return obj;}
-function mensagem(t,erro=false){$('msg').textContent=t;$('msg').style.color=erro?'#a64638':'#176d69';}function cell(tr,t){const td=tr.insertCell();td.textContent=t;return td;}function botao(td,t,fn,secondary=false){const b=document.createElement('button');b.textContent=t;if(secondary)b.className='secondary';b.onclick=fn;td.append(b);}
-async function atualizar(){try{const todos=await api();$('cards').replaceChildren();[...nomes,'Atrasados'].forEach((n,i)=>{const div=document.createElement('div');div.className='card';const strong=document.createElement('strong');strong.textContent=todos.filter(p=>i===4?atrasado(p):p.situacao===etapas[i]).length;div.append(n,strong);$('cards').append(div);});const qs=new URLSearchParams();if($('filtro').value)qs.set('situacao',$('filtro').value);if($('dataFiltro').value)qs.set('dataEntrega',$('dataFiltro').value);const pedidos=qs.size?await api('?'+qs):todos;$('lista').replaceChildren();if(!pedidos.length){const td=$('lista').insertRow().insertCell();td.colSpan=5;td.textContent='Nenhuma encomenda encontrada.';}pedidos.sort((a,b)=>b.id-a.id).forEach(p=>{const tr=$('lista').insertRow();cell(tr,`#${p.id} · ${p.cliente}`);cell(tr,`${p.produto} (${p.quantidade})`);const prazo=cell(tr,data(p.dataEntrega)+(atrasado(p)?' · Atrasado':''));if(atrasado(p))prazo.className='late';const status=cell(tr,label(p.situacao));status.className='tag';const a=tr.insertCell();a.className='actions';botao(a,'Ver',()=>ver(p.id),true);if(p.situacao==='RECEBIDO')botao(a,'Editar',()=>editar(p),true);const i=etapas.indexOf(p.situacao);if(i<3)botao(a,nomes[i+1],()=>avancar(p,etapas[i+1]));});}catch(e){mensagem(e.message,true);}}
-function editar(p){editando=p.id;for(const k of ['cliente','contato','produto','quantidade','personalizacao','dataEntrega'])form.elements[k].value=p[k];$('formTitle').textContent='Editar pedido #'+p.id;$('cancel').hidden=false;form.scrollIntoView({behavior:'smooth'});}
-function reset(){editando=null;form.reset();$('formTitle').textContent='Nova encomenda';$('cancel').hidden=true;form.elements.dataEntrega.value=hoje();}
-form.onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(form));b.quantidade=Number(b.quantidade);try{await api(editando?'/'+editando:'',editando?'PATCH':'POST',b);reset();mensagem('Pedido salvo com sucesso.');await atualizar();}catch(e){mensagem(e.message,true);}};
-async function avancar(p,s){try{await api('/'+p.id+'/situacao','PATCH',{situacao:s});mensagem('Situação atualizada.');await atualizar();}catch(e){mensagem(e.message,true);}}
-async function ver(id){try{const p=await api('/'+id),h=await api('/'+id+'/historico');$('detalhes').textContent=`Pedido #${id}\nCliente: ${p.cliente}\nContato: ${p.contato}\nProduto: ${p.produto} (${p.quantidade})\nPersonalização: ${p.personalizacao}\nEntrega: ${data(p.dataEntrega)}\nSituação: ${label(p.situacao)}`;$('historico').textContent=h.length?h.map(x=>`${x.dataAlteracao.replace('T',' ').slice(0,19)} · ${x.campo}\n${x.valorAnterior} → ${x.valorNovo}`).join('\n\n'):'Nenhuma alteração registrada.';$('modal').showModal();}catch(e){mensagem(e.message,true);}}
-etapas.forEach((s,i)=>$('filtro').add(new Option(nomes[i],s)));$('filtro').onchange=atualizar;$('dataFiltro').onchange=atualizar;$('limpar').onclick=()=>{$('filtro').value='';$('dataFiltro').value='';atualizar();};$('cancel').onclick=reset;reset();atualizar();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedido em Dia</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f8;color:#192b3e;font:15px system-ui,sans-serif}
+header{background:#17334b;color:#fff;padding:18px max(4%,calc((100% - 1280px)/2));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{margin:0;font-size:24px}header p{margin:3px 0 0;color:#cbdce8;font-size:13px}
+nav{display:flex;gap:6px}nav button{background:#24506f}nav button.ativo{background:#fff;color:#17334b}
+main{max-width:1280px;margin:22px auto;padding:0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.card,section{background:#fff;border:1px solid #dbe3ea;border-radius:12px;padding:16px}
+.card span{font-size:12px;color:#5b7083;text-transform:uppercase;letter-spacing:.03em}
+.card strong{display:block;font-size:24px;color:#176d69;margin-top:4px}.card.alerta strong{color:#a64638}
+.layout{display:grid;grid-template-columns:400px 1fr;gap:16px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
+label{display:block;margin:8px 0 3px;font-size:12px;font-weight:600}
+input,textarea,select,button{font:inherit;border:1px solid #cbd5df;border-radius:7px;padding:8px}
+input,textarea,select{width:100%}
+button{cursor:pointer;background:#176d69;color:#fff;border:0;white-space:nowrap}
+button.sec{background:#e8eef3;color:#17334b}button.perigo{background:#a64638}button.pequeno{padding:5px 9px;font-size:13px}
+.linha{display:grid;grid-template-columns:1fr 1fr;gap:8px}.linha3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.item{border:1px dashed #b9c7d3;border-radius:9px;padding:10px;margin-bottom:8px;position:relative}
+.item .remover{position:absolute;top:6px;right:6px}
+.toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:end;margin-bottom:10px}.toolbar>*{width:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #e4e9ef;vertical-align:top}
+th{color:#5b7083;font-size:12px}tr.atrasado td{background:#fff4f2}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;background:#e8eef3}
+.RECEBIDO{background:#e3ecf7;color:#1d4f86}.AGUARDANDO_MATERIAL{background:#fff1d6;color:#8a5a00}.EM_PRODUCAO{background:#e6ddf7;color:#5a3596}
+.PRONTO{background:#dff3ea;color:#176d4a}.ENTREGUE{background:#d7eceb;color:#176d69}.CANCELADO{background:#f4dcd8;color:#a64638}
+.PENDENTE{background:#f4dcd8;color:#a64638}.PARCIAL{background:#fff1d6;color:#8a5a00}.PAGO{background:#dff3ea;color:#176d4a}
+.msg{padding:10px;border-radius:8px;margin:8px 0;display:none}.msg.erro{display:block;background:#f4dcd8;color:#7d2b20}.msg.ok{display:block;background:#dff3ea;color:#145a3d}
+dialog{border:0;border-radius:14px;padding:0;width:min(900px,95vw);max-height:92vh}dialog::backdrop{background:#0008}
+.dlg{padding:20px;overflow:auto;max-height:92vh}.fechar{float:right}
+.valores{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.valores div{background:#f3f5f8;border-radius:8px;padding:8px}
+.valores small{display:block;color:#5b7083;font-size:11px}.timeline{border-left:3px solid #cbd5df;margin-left:6px;padding-left:14px}
+.timeline div{margin-bottom:10px;font-size:13px}.timeline b{display:block}.timeline small{color:#5b7083}
+.agenda{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.dia{border-radius:8px;padding:8px;background:#eef6f1;font-size:12px;text-align:center}
+.dia.lotado{background:#f4dcd8}.dia b{display:block;font-size:18px}
+.oculto{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Pedido em Dia</h1><p>Encomendas, produção, pagamentos e histórico em um só lugar</p></div>
+  <nav>
+    <button class="ativo" data-aba="pedidos">Pedidos</button>
+    <button data-aba="materiais">Materiais</button>
+    <button data-aba="agenda">Agenda</button>
+  </nav>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+  <div id="msg" class="msg"></div>
+
+  <!-- ABA PEDIDOS -->
+  <div id="aba-pedidos" class="layout">
+    <section>
+      <h2 id="tituloForm">Novo pedido</h2>
+      <form id="formPedido">
+        <input type="hidden" id="pedidoId">
+        <div class="linha">
+          <div><label>Cliente</label><input id="cliente" required></div>
+          <div><label>Contato (WhatsApp)</label><input id="contato" required></div>
+        </div>
+        <div class="linha">
+          <div><label>Canal</label><select id="canal"><option>WHATSAPP</option><option>INSTAGRAM</option><option>PRESENCIAL</option><option>OUTRO</option></select></div>
+          <div><label>Data de entrega</label><input type="date" id="dataEntrega" required></div>
+        </div>
+        <h3>Itens</h3>
+        <div id="itens"></div>
+        <button type="button" class="sec pequeno" id="addItem">+ Adicionar item</button>
+        <div class="linha">
+          <div><label>Desconto (R$)</label><input type="number" step="0.01" min="0" id="desconto" value="0"></div>
+          <div><label>Responsável</label><input id="responsavel" placeholder="Quem está registrando"></div>
+        </div>
+        <label>Observações</label><textarea id="observacoes" rows="2"></textarea>
+        <p><b>Total estimado: R$ <span id="totalPrevia">0,00</span></b></p>
+        <div class="toolbar"><button type="submit" id="btnSalvar">Cadastrar pedido</button><button type="button" class="sec oculto" id="btnCancelarEdicao">Cancelar edição</button></div>
+      </form>
+    </section>
+    <section>
+      <h2>Pedidos</h2>
+      <div class="toolbar">
+        <div><label>Cliente</label><input id="fCliente" placeholder="Nome"></div>
+        <div><label>Situação</label><select id="fSituacao"><option value="">Todas</option><option>RECEBIDO</option><option>AGUARDANDO_MATERIAL</option><option>EM_PRODUCAO</option><option>PRONTO</option><option>ENTREGUE</option><option>CANCELADO</option></select></div>
+        <div><label>Pagamento</label><select id="fPagamento"><option value="">Todos</option><option>PENDENTE</option><option>PARCIAL</option><option>PAGO</option></select></div>
+        <div><label>Entrega</label><input type="date" id="fData"></div>
+        <div><label><input type="checkbox" id="fAtrasados" style="width:auto"> Só atrasados</label></div>
+        <button class="sec" id="limparFiltros">Limpar</button>
+      </div>
+      <div style="overflow:auto"><table>
+        <thead><tr><th>#</th><th>Cliente</th><th>Itens</th><th>Entrega</th><th>Situação</th><th>Pagamento</th><th>Total</th><th>Saldo</th><th></th></tr></thead>
+        <tbody id="tabela"></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <!-- ABA MATERIAIS -->
+  <div id="aba-materiais" class="layout oculto">
+    <section>
+      <h2>Novo material</h2>
+      <form id="formMaterial">
+        <label>Nome</label><input id="mNome" required>
+        <div class="linha"><div><label>Unidade</label><input id="mUnidade" placeholder="un, m, kg" required></div>
+        <div><label>Custo unitário (R$)</label><input type="number" step="0.01" min="0" id="mCusto" value="0"></div></div>
+        <div class="linha"><div><label>Estoque inicial</label><input type="number" step="0.01" min="0" id="mEstoque" value="0"></div>
+        <div><label>Estoque mínimo</label><input type="number" step="0.01" min="0" id="mMinimo" value="0"></div></div>
+        <p><button type="submit">Cadastrar material</button></p>
+      </form>
+    </section>
+    <section>
+      <h2>Estoque</h2>
+      <table><thead><tr><th>Material</th><th>Estoque</th><th>Mínimo</th><th>Custo</th><th>Situação</th><th>Movimentar</th></tr></thead><tbody id="tabelaMateriais"></tbody></table>
+    </section>
+  </div>
+
+  <!-- ABA AGENDA -->
+  <section id="aba-agenda" class="oculto">
+    <h2>Ocupação dos próximos 14 dias</h2>
+    <p style="font-size:13px;color:#5b7083">Use antes de prometer um prazo ao cliente. Dias em vermelho atingiram a capacidade diária de produção.</p>
+    <div class="agenda" id="agenda"></div>
+  </section>
+</main>
+
+<dialog id="detalhe"><div class="dlg" id="detalheConteudo"></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const brl = v => Number(v || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const dataBR = d => d ? d.split('-').reverse().join('/') : '';
+const dataHoraBR = d => d ? new Date(d).toLocaleString('pt-BR') : '';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tag = v => `<span class="tag ${v}">${String(v).replace('_', ' ')}</span>`;
+let materiais = [];
+
+async function api(url, opcoes = {}) {
+  const r = await fetch(url, {headers: {'Content-Type': 'application/json'}, ...opcoes});
+  const corpo = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw new Error(corpo?.message || 'Erro ' + r.status);
+  return corpo;
+}
+function aviso(texto, ok = false) {
+  const m = $('msg'); m.textContent = texto; m.className = 'msg ' + (ok ? 'ok' : 'erro');
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => m.className = 'msg', 5000);
+}
+const tentar = fn => async (...a) => { try { await fn(...a); } catch (e) { aviso(e.message); } };
+
+// ---------- abas
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('ativo', x === b));
+  ['pedidos', 'materiais', 'agenda'].forEach(a => $('aba-' + a).classList.toggle('oculto', a !== b.dataset.aba));
+  if (b.dataset.aba === 'materiais') carregarMateriais();
+  if (b.dataset.aba === 'agenda') carregarAgenda();
+});
+
+// ---------- resumo
+async function carregarResumo() {
+  const r = await api('/relatorios/resumo');
+  const ativos = r.totalPedidos - r.porSituacao.ENTREGUE - r.porSituacao.CANCELADO;
+  $('cards').innerHTML = `
+    <div class="card"><span>Pedidos ativos</span><strong>${ativos}</strong></div>
+    <div class="card"><span>Em produção</span><strong>${r.porSituacao.EM_PRODUCAO}</strong></div>
+    <div class="card alerta"><span>Atrasados</span><strong>${r.atrasados}</strong></div>
+    <div class="card alerta"><span>Aguardando material</span><strong>${r.porSituacao.AGUARDANDO_MATERIAL}</strong></div>
+    <div class="card"><span>Faturamento previsto</span><strong>R$ ${brl(r.faturamentoPrevisto)}</strong></div>
+    <div class="card"><span>Recebido</span><strong>R$ ${brl(r.totalRecebido)}</strong></div>
+    <div class="card alerta"><span>A receber</span><strong>R$ ${brl(r.totalAReceber)}</strong></div>
+    <div class="card"><span>Lucro estimado</span><strong>R$ ${brl(r.lucroEstimado)}</strong></div>`;
+}
+
+// ---------- itens do formulário
+function opcoesMateriais(selecionados = []) {
+  return materiais.map(m => `<option value="${m.id}" ${selecionados.includes(m.id) ? 'selected' : ''}>${esc(m.nome)}${m.disponivel ? '' : ' (sem estoque)'}</option>`).join('');
+}
+function adicionarItem(i = {}) {
+  const d = document.createElement('div'); d.className = 'item';
+  d.innerHTML = `<button type="button" class="sec pequeno remover">✕</button>
+    <div class="linha3"><div><label>Produto</label><input class="produto" required value="${esc(i.produto)}"></div>
+    <div><label>Qtd.</label><input class="quantidade" type="number" min="1" required value="${i.quantidade ?? 1}"></div>
+    <div><label>Valor un. (R$)</label><input class="valor" type="number" step="0.01" min="0" required value="${i.valorUnitario ?? ''}"></div></div>
+    <label>Personalização</label><input class="personalizacao" required value="${esc(i.personalizacao)}">
+    <div class="linha"><div><label>Custo un. (R$)</label><input class="custo" type="number" step="0.01" min="0" value="${i.custoUnitario ?? 0}"></div>
+    <div><label>Materiais (Ctrl+clique)</label><select class="materiais" multiple size="2">${opcoesMateriais((i.materiais || []).map(m => m.id))}</select></div></div>`;
+  d.querySelector('.remover').onclick = () => { if ($('itens').children.length > 1) { d.remove(); previa(); } };
+  d.addEventListener('input', previa);
+  $('itens').appendChild(d); previa();
+}
+function lerItens() {
+  return [...$('itens').children].map(d => ({
+    produto: d.querySelector('.produto').value,
+    quantidade: Number(d.querySelector('.quantidade').value),
+    personalizacao: d.querySelector('.personalizacao').value,
+    valorUnitario: Number(d.querySelector('.valor').value),
+    custoUnitario: Number(d.querySelector('.custo').value || 0),
+    materiaisIds: [...d.querySelector('.materiais').selectedOptions].map(o => Number(o.value))
+  }));
+}
+function previa() {
+  const bruto = lerItens().reduce((s, i) => s + (i.quantidade || 0) * (i.valorUnitario || 0), 0);
+  $('totalPrevia').textContent = brl(Math.max(0, bruto - Number($('desconto').value || 0)));
+}
+$('desconto').oninput = previa;
+$('addItem').onclick = () => adicionarItem();
+
+function limparForm() {
+  $('formPedido').reset(); $('pedidoId').value = ''; $('itens').innerHTML = ''; adicionarItem();
+  $('tituloForm').textContent = 'Novo pedido'; $('btnSalvar').textContent = 'Cadastrar pedido';
+  $('btnCancelarEdicao').classList.add('oculto'); ['cliente', 'contato', 'canal'].forEach(c => $(c).disabled = false);
+}
+$('btnCancelarEdicao').onclick = limparForm;
+
+$('formPedido').onsubmit = tentar(async e => {
+  e.preventDefault();
+  const id = $('pedidoId').value;
+  const corpo = {
+    cliente: $('cliente').value, contato: $('contato').value, canalOrigem: $('canal').value,
+    dataEntrega: $('dataEntrega').value, desconto: Number($('desconto').value || 0),
+    observacoes: $('observacoes').value, itens: lerItens(), responsavel: $('responsavel').value
+  };
+  const p = await api(id ? `/pedidos/${id}` : '/pedidos', {method: id ? 'PUT' : 'POST', body: JSON.stringify(corpo)});
+  aviso(id ? `Pedido #${p.id} atualizado.` : `Pedido #${p.id} cadastrado - total R$ ${brl(p.valorTotal)}.`, true);
+  limparForm(); atualizar();
+});
+
+// ---------- listagem
+async function carregarPedidos() {
+  const q = new URLSearchParams();
+  if ($('fCliente').value) q.set('cliente', $('fCliente').value);
+  if ($('fSituacao').value) q.set('situacao', $('fSituacao').value);
+  if ($('fPagamento').value) q.set('statusPagamento', $('fPagamento').value);
+  if ($('fData').value) q.set('dataEntrega', $('fData').value);
+  if ($('fAtrasados').checked) q.set('atrasados', 'true');
+  const lista = await api('/pedidos?' + q);
+  $('tabela').innerHTML = lista.length ? lista.map(p => `
+    <tr class="${p.atrasado ? 'atrasado' : ''}">
+      <td>${p.id}</td><td>${esc(p.cliente)}<br><small>${esc(p.contato)}</small></td><td>${esc(p.produtos)}</td>
+      <td>${dataBR(p.dataEntrega)}${p.atrasado ? '<br><span class="tag CANCELADO">ATRASADO</span>' : ''}</td>
+      <td>${tag(p.situacao)}</td><td>${tag(p.statusPagamento)}</td>
+      <td>R$ ${brl(p.valorTotal)}</td><td>R$ ${brl(p.saldo)}</td>
+      <td><button class="pequeno" onclick="abrir(${p.id})">Abrir</button></td>
+    </tr>`).join('') : '<tr><td colspan="9">Nenhum pedido encontrado.</td></tr>';
+}
+['fCliente', 'fSituacao', 'fPagamento', 'fData', 'fAtrasados'].forEach(f => $(f).addEventListener('input', tentar(carregarPedidos)));
+$('limparFiltros').onclick = () => { ['fCliente', 'fSituacao', 'fPagamento', 'fData'].forEach(f => $(f).value = ''); $('fAtrasados').checked = false; tentar(carregarPedidos)(); };
+
+// ---------- detalhe
+const PROXIMAS = {RECEBIDO: ['AGUARDANDO_MATERIAL', 'EM_PRODUCAO'], AGUARDANDO_MATERIAL: ['EM_PRODUCAO'], EM_PRODUCAO: ['AGUARDANDO_MATERIAL', 'PRONTO'], PRONTO: ['ENTREGUE']};
+let atual = null;
+
+window.abrir = tentar(async id => {
+  const p = atual = await api('/pedidos/' + id);
+  const encerrado = p.situacao === 'ENTREGUE' || p.situacao === 'CANCELADO';
+  $('detalheConteudo').innerHTML = `
+    <button class="sec fechar" onclick="detalhe.close()">Fechar</button>
+    <h2>Pedido #${p.id} ${tag(p.situacao)} ${tag(p.statusPagamento)} ${p.atrasado ? '<span class="tag CANCELADO">ATRASADO</span>' : ''}</h2>
+    <p><b>${esc(p.cliente.nome)}</b> · ${esc(p.cliente.contato)} · via ${p.canalOrigem} · entrega <b>${dataBR(p.dataEntrega)}</b></p>
+    ${p.observacoes ? `<p>Obs.: ${esc(p.observacoes)}</p>` : ''}
+    ${p.motivoCancelamento ? `<p><b>Motivo do cancelamento:</b> ${esc(p.motivoCancelamento)}</p>` : ''}
+    ${p.materiaisIndisponiveis.length ? `<p class="msg erro" style="display:block">Sem estoque: ${p.materiaisIndisponiveis.map(esc).join(', ')}</p>` : ''}
+    <h3>Valores</h3>
+    <div class="valores">
+      <div><small>Itens</small>R$ ${brl(p.valorBruto)}</div><div><small>Desconto</small>R$ ${brl(p.desconto)}</div>
+      <div><small>Total</small><b>R$ ${brl(p.valorTotal)}</b></div><div><small>Pago</small>R$ ${brl(p.valorPago)}</div>
+      <div><small>Saldo</small><b>R$ ${brl(p.saldo)}</b></div><div><small>Custo estimado</small>R$ ${brl(p.custoTotal)}</div>
+      <div><small>Lucro estimado</small>R$ ${brl(p.lucroEstimado)}</div>
+    </div>
+    <h3>Itens</h3>
+    <table><tr><th>Produto</th><th>Qtd.</th><th>Personalização</th><th>Valor un.</th><th>Subtotal</th><th>Materiais</th></tr>
+    ${p.itens.map(i => `<tr><td>${esc(i.produto)}</td><td>${i.quantidade}</td><td>${esc(i.personalizacao)}</td><td>R$ ${brl(i.valorUnitario)}</td><td>R$ ${brl(i.subtotal)}</td><td>${i.materiais.map(m => esc(m.nome) + (m.disponivel ? '' : ' ⚠')).join(', ')}</td></tr>`).join('')}</table>
+    <div class="toolbar" style="margin-top:14px">
+      <input id="dResp" placeholder="Responsável" style="width:160px">
+      ${(PROXIMAS[p.situacao] || []).map(s => `<button onclick="mudar('${s}')">→ ${s.replace('_', ' ')}</button>`).join('')}
+      ${p.editavel ? '<button class="sec" onclick="editar()">Editar detalhes</button>' : ''}
+      ${!encerrado ? '<button class="perigo" onclick="cancelarPedido()">Cancelar pedido</button>' : ''}
+    </div>
+    <h3>Pagamentos</h3>
+    ${p.pagamentos.length ? `<table><tr><th>Data</th><th>Tipo</th><th>Forma</th><th>Valor</th><th>Recebido por</th></tr>
+      ${p.pagamentos.map(g => `<tr><td>${dataHoraBR(g.dataPagamento)}</td><td>${g.tipo}</td><td>${g.forma.replace('_', ' ')}</td><td>R$ ${brl(g.valor)}</td><td>${esc(g.recebidoPor)}</td></tr>`).join('')}</table>` : '<p>Nenhum pagamento registrado.</p>'}
+    ${p.situacao !== 'CANCELADO' && Number(p.saldo) > 0 ? `
+      <form class="toolbar" onsubmit="pagar(event)">
+        <div><label>Valor</label><input id="pValor" type="number" step="0.01" min="0.01" max="${p.saldo}" value="${p.saldo}" required style="width:120px"></div>
+        <div><label>Forma</label><select id="pForma"><option>PIX</option><option>DINHEIRO</option><option>CARTAO_CREDITO</option><option>CARTAO_DEBITO</option><option>TRANSFERENCIA</option></select></div>
+        <div><label>Observação</label><input id="pObs" style="width:170px"></div>
+        <button>Registrar pagamento</button>
+      </form>` : ''}
+    <h3>Histórico do pedido</h3>
+    <div class="timeline">${[...p.historico].reverse().map(h => `
+      <div><b>${esc(h.descricao)}</b>
+      ${h.valorAnterior !== null && h.tipo === 'ALTERACAO' ? `<small>de "${esc(h.valorAnterior)}" para "${esc(h.valorNovo)}"</small><br>` : ''}
+      <small>${h.tipo} · ${dataHoraBR(h.dataHora)} · por ${esc(h.responsavel)}</small></div>`).join('')}</div>`;
+  if (!$('detalhe').open) $('detalhe').showModal();
+});
+
+const resp = () => $('dResp')?.value || $('responsavel').value;
+window.mudar = tentar(async situacao => {
+  const observacao = situacao === 'AGUARDANDO_MATERIAL' ? prompt('Qual material está faltando?') || '' : '';
+  await api(`/pedidos/${atual.id}/situacao`, {method: 'PATCH', body: JSON.stringify({situacao, responsavel: resp(), observacao})});
+  aviso('Situação atualizada.', true); await abrir(atual.id); atualizar();
+});
+window.pagar = tentar(async e => {
+  e.preventDefault();
+  await api(`/pedidos/${atual.id}/pagamentos`, {method: 'POST', body: JSON.stringify({valor: Number($('pValor').value), forma: $('pForma').value, observacao: $('pObs').value, responsavel: resp()})});
+  aviso('Pagamento registrado.', true); await abrir(atual.id); atualizar();
+});
+window.cancelarPedido = tentar(async () => {
+  const motivo = prompt('Motivo do cancelamento:'); if (!motivo) return;
+  await api(`/pedidos/${atual.id}/cancelamento`, {method: 'POST', body: JSON.stringify({motivo, responsavel: resp()})});
+  aviso('Pedido cancelado.', true); await abrir(atual.id); atualizar();
+});
+window.editar = () => {
+  const p = atual; $('detalhe').close();
+  $('pedidoId').value = p.id; $('cliente').value = p.cliente.nome; $('contato').value = p.cliente.contato; $('canal').value = p.canalOrigem;
+  ['cliente', 'contato', 'canal'].forEach(c => $(c).disabled = true);
+  $('dataEntrega').value = p.dataEntrega; $('desconto').value = p.desconto; $('observacoes').value = p.observacoes || '';
+  $('itens').innerHTML = ''; p.itens.forEach(adicionarItem);
+  $('tituloForm').textContent = `Editando pedido #${p.id}`; $('btnSalvar').textContent = 'Salvar alterações';
+  $('btnCancelarEdicao').classList.remove('oculto'); window.scrollTo({top: 0, behavior: 'smooth'});
+};
+
+// ---------- materiais
+async function carregarMateriais() {
+  materiais = await api('/materiais');
+  $('tabelaMateriais').innerHTML = materiais.length ? materiais.map(m => `
+    <tr><td>${esc(m.nome)}</td><td>${brl(m.quantidadeEstoque)} ${esc(m.unidade)}</td><td>${brl(m.estoqueMinimo)}</td><td>R$ ${brl(m.custoUnitario)}</td>
+    <td>${!m.disponivel ? '<span class="tag CANCELADO">SEM ESTOQUE</span>' : m.abaixoDoMinimo ? '<span class="tag PARCIAL">REPOR</span>' : '<span class="tag PAGO">OK</span>'}</td>
+    <td><input type="number" step="0.01" min="0.01" id="mov${m.id}" style="width:80px">
+      <button class="pequeno" onclick="movimentar(${m.id},'ENTRADA')">+ Entrada</button>
+      <button class="pequeno sec" onclick="movimentar(${m.id},'SAIDA')">− Saída</button></td></tr>`).join('') : '<tr><td colspan="6">Nenhum material cadastrado.</td></tr>';
+  document.querySelectorAll('select.materiais').forEach(s => { const sel = [...s.selectedOptions].map(o => Number(o.value)); s.innerHTML = opcoesMateriais(sel); });
+}
+window.movimentar = tentar(async (id, tipo) => {
+  await api(`/materiais/${id}/movimentos`, {method: 'POST', body: JSON.stringify({tipo, quantidade: Number($('mov' + id).value)})});
+  aviso('Estoque atualizado.', true); carregarMateriais(); carregarResumo();
+});
+$('formMaterial').onsubmit = tentar(async e => {
+  e.preventDefault();
+  await api('/materiais', {method: 'POST', body: JSON.stringify({nome: $('mNome').value, unidade: $('mUnidade').value,
+    custoUnitario: Number($('mCusto').value), quantidadeEstoque: Number($('mEstoque').value), estoqueMinimo: Number($('mMinimo').value)})});
+  $('formMaterial').reset(); aviso('Material cadastrado.', true); carregarMateriais();
+});
+
+// ---------- agenda
+async function carregarAgenda() {
+  const dias = await api('/relatorios/agenda');
+  $('agenda').innerHTML = dias.map(d => `<div class="dia ${d.lotado ? 'lotado' : ''}">${dataBR(d.data).slice(0, 5)}<b>${d.pedidos}/${d.capacidade}</b>${d.lotado ? 'lotado' : 'livre'}</div>`).join('');
+}
+
+const atualizar = tentar(async () => { await Promise.all([carregarResumo(), carregarPedidos()]); });
+tentar(async () => { await carregarMateriais(); limparForm(); await atualizar(); })();
+</script>
+</body>
+</html>

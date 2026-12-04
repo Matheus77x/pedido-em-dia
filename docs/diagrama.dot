@@ -1,9 +1,36 @@
 digraph UML {
- graph [rankdir=TB,bgcolor="white",pad=0.25,nodesep=0.4]; node [shape=record,fontname="Arial",fontsize=12,style=filled,fillcolor="#eef4f7",color="#34546a"]; edge [fontname="Arial",fontsize=11,color="#34546a"];
- Pedido [label="{Pedido|− id: Long\l− cliente: String\l− contato: String\l− produto: String\l− quantidade: Integer\l− personalizacao: String\l− dataEntrega: LocalDate\l− situacao: Situacao\l− criadoEm: LocalDateTime\l− atualizadoEm: LocalDateTime\l− historico: List\<HistoricoAlteracao\>\l|+ Pedido(dados: DadosPedido)\l+ alterarDetalhes(dados: DadosPedido): void\l+ avancarSituacao(nova: Situacao): void\l− aplicar(dados: DadosPedido): void\l− registrar(campo, anterior, novo): void\l}"];
- Historico [label="{HistoricoAlteracao|− id: Long\l− pedido: Pedido\l− dataAlteracao: LocalDateTime\l− campo: String\l− valorAnterior: String\l− valorNovo: String\l|+ HistoricoAlteracao(pedido, campo, anterior, novo)\l}"];
- Situacao [label="{«enum» Situacao|RECEBIDO\lEM_PRODUCAO\lPRONTO\lENTREGUE\l}"];
- {rank=same; Pedido; Historico; Situacao;}
- Pedido -> Historico [dir=both,arrowtail=diamond,arrowhead=none,taillabel="1",headlabel="0..*",label=" histórico "];
- Pedido -> Situacao [style=dashed,arrowhead=open,label=" usa "];
+ graph [rankdir=TB,bgcolor="white",pad=0.3,nodesep=0.6,ranksep=0.7,label="Pedido em Dia - Diagrama de classes (domínio)",labelloc=t,fontname="Arial",fontsize=18];
+ node [shape=record,fontname="Arial",fontsize=11,style=filled,fillcolor="#eef4f7",color="#34546a"];
+ edge [fontname="Arial",fontsize=10,color="#34546a"];
+
+ Cliente [label="{Cliente|− id: Long\l− nome: String\l− contato: String \{único\}\l− email: String\l− cadastradoEm: LocalDateTime\l− pedidos: List\<Pedido\>\l|+ Cliente(nome, contato, email)\l+ atualizarDados(nome, email): void\l}"];
+
+ Pedido [fillcolor="#e0efe9",label="{Pedido|− id: Long\l− cliente: Cliente\l− canalOrigem: CanalOrigem\l− dataEntrega: LocalDate\l− observacoes: String\l− situacao: Situacao\l− statusPagamento: StatusPagamento\l− valorBruto: BigDecimal\l− desconto: BigDecimal\l− valorTotal: BigDecimal\l− valorPago: BigDecimal\l− custoTotal: BigDecimal\l− motivoCancelamento: String\l− criadoEm / atualizadoEm: LocalDateTime\l− itens: List\<ItemPedido\>\l− pagamentos: List\<Pagamento\>\l− historico: List\<HistoricoPedido\>\l|+ Pedido(cliente, canal, dataEntrega, desconto, obs, itens, responsavel)\l+ alterarDetalhes(data, desconto, obs, itens, responsavel): void\l+ avancarSituacao(nova, responsavel, obs): void\l+ cancelar(motivo, responsavel): void\l+ registrarPagamento(valor, forma, responsavel, obs): Pagamento\l+ getSaldo(): BigDecimal\l+ getLucroEstimado(): BigDecimal\l+ isAtrasado(): boolean\l+ materiaisIndisponiveis(): List\<String\>\l− aplicarValores(desconto): void\l− atualizarStatusPagamento(): void\l− registrar(tipo, campo, anterior, novo, descricao, resp): void\l}"];
+
+ Item [label="{ItemPedido|− id: Long\l− pedido: Pedido\l− produto: String\l− quantidade: Integer\l− personalizacao: String\l− valorUnitario: BigDecimal\l− custoUnitario: BigDecimal\l− materiais: List\<Material\>\l|+ ItemPedido(produto, qtd, personalizacao, valor, custo, materiais)\l+ getSubtotal(): BigDecimal\l+ getCustoTotal(): BigDecimal\l~ vincular(pedido): void\l}"];
+
+ Material [label="{Material|− id: Long\l− nome: String \{único\}\l− unidade: String\l− quantidadeEstoque: BigDecimal\l− estoqueMinimo: BigDecimal\l− custoUnitario: BigDecimal\l|+ registrarEntrada(qtd): void\l+ registrarSaida(qtd): void\l+ atualizarCusto(custo): void\l+ disponivel(): boolean\l+ abaixoDoMinimo(): boolean\l}"];
+
+ Pagamento [label="{Pagamento|− id: Long\l− pedido: Pedido\l− valor: BigDecimal\l− forma: FormaPagamento\l− tipo: TipoPagamento\l− dataPagamento: LocalDateTime\l− recebidoPor: String\l− observacao: String\l|~ Pagamento(pedido, valor, forma, tipo, recebidoPor, obs)\l}"];
+
+ Historico [label="{HistoricoPedido|− id: Long\l− pedido: Pedido\l− tipo: TipoEvento\l− campo: String\l− valorAnterior: String\l− valorNovo: String\l− descricao: String\l− responsavel: String\l− dataHora: LocalDateTime\l|~ HistoricoPedido(pedido, tipo, campo, anterior, novo, descricao, resp)\l}"];
+
+ node [fillcolor="#fff6e5",color="#8a6a2a"];
+ Situacao [label="{«enum» Situacao|RECEBIDO\lAGUARDANDO_MATERIAL\lEM_PRODUCAO\lPRONTO\lENTREGUE\lCANCELADO\l|+ podeIrPara(nova): boolean\l+ permiteEdicao(): boolean\l+ encerrada(): boolean\l}"];
+ StatusPag [label="{«enum» StatusPagamento|PENDENTE\lPARCIAL\lPAGO\l}"];
+ Canal [label="{«enum» CanalOrigem|WHATSAPP\lINSTAGRAM\lPRESENCIAL\lOUTRO\l}"];
+ Forma [label="{«enum» FormaPagamento|PIX\lDINHEIRO\lCARTAO_CREDITO\lCARTAO_DEBITO\lTRANSFERENCIA\l}"];
+ TipoPag [label="{«enum» TipoPagamento|SINAL\lPARCIAL\lQUITACAO\l}"];
+ TipoEv [label="{«enum» TipoEvento|CRIACAO\lALTERACAO\lSITUACAO\lPAGAMENTO\lCANCELAMENTO\l}"];
+
+ Cliente -> Pedido [dir=both,arrowtail=none,arrowhead=none,taillabel="1",headlabel="0..*",label=" faz "];
+ Pedido -> Item [dir=both,arrowtail=diamond,arrowhead=none,taillabel="1",headlabel="1..*",label=" contém "];
+ Pedido -> Pagamento [dir=both,arrowtail=diamond,arrowhead=none,taillabel="1",headlabel="0..*",label=" recebe "];
+ Pedido -> Historico [dir=both,arrowtail=diamond,arrowhead=none,taillabel="1",headlabel="1..*",label=" registra "];
+ Item -> Material [dir=both,arrowtail=none,arrowhead=none,taillabel="0..*",headlabel="0..*",label=" usa "];
+
+ edge [style=dashed,arrowhead=open,color="#8a6a2a"];
+ Pedido -> Situacao; Pedido -> StatusPag; Pedido -> Canal;
+ Pagamento -> Forma; Pagamento -> TipoPag; Historico -> TipoEv;
+ {rank=same; Situacao; StatusPag; Canal;}
 }
